@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TIDELEDGER — a fishing day worth counting</title>
+<style>
+  html,body{margin:0;padding:0;background:#07131d;height:100%;overflow:hidden}
+  body{display:flex;align-items:center;justify-content:center;font-family:Georgia,serif}
+  #wrap{position:relative;line-height:0}
+  canvas{display:block;width:min(100vw,266.67vh);height:auto;aspect-ratio:1280/480;outline:none;cursor:pointer;background:#0b2436}
+  canvas:focus-visible{box-shadow:0 0 0 3px #ffd166}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1280" height="480" tabindex="0" role="application"
+    aria-label="TIDELEDGER fishing game. Hold Space or the mouse to charge a cast, release to throw, press again when a fish bites, then hold and release to reel without snapping the line."></canvas>
+  <p class="sr">Controls: arrow keys aim, hold Space to charge and release to cast, Space to strike on a bite, hold Space to reel. Q and E change bait. B opens the shop, log and almanac. Enter ends the day. M mutes sound.</p>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

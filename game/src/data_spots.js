@@ -1,0 +1,41 @@
+// data_spots.js — the six fishing waters: palette, scenery, weather bias,
+// unlock rule and the character each spot gives a day.
+export const SPOTS = [
+  { id:'pond', name:'Willowmere Pond', kind:'pond', unlock:0,
+    blurb:'Still water, dragonflies, forgiving fish.',
+    sky:['#bfe6f2','#e8f6df'], far:'#7fb069', water:['#3d9db8','#16697a'], sand:'#d9c58a',
+    accent:'#ffd166', weather:['sunny','sunny','cloudy','rain'], starGoal:180 },
+  { id:'river', name:'Bramble River', kind:'river', unlock:0,
+    blurb:'Fast seams and darting silver under the bridge.',
+    sky:['#a8d8ea','#fdf3d8'], far:'#5b8e7d', water:['#2e86ab','#14586e'], sand:'#cbb98a',
+    accent:'#f4a259', weather:['cloudy','sunny','wind','rain'], starGoal:280 },
+  { id:'lake', name:'Glasspine Lake', kind:'lake', unlock:0,
+    blurb:'Deep cold water; big fish rise at dawn and dusk.',
+    sky:['#9fc7e8','#e6f0fa'], far:'#33566b', water:['#2a6f97','#123c54'], sand:'#b7a77e',
+    accent:'#90e0c0', weather:['fog','cloudy','sunny','wind'], starGoal:430 },
+  { id:'pier', name:'Lantern Pier', kind:'pier', unlock:6,
+    blurb:'Salt air, gulls, and lanterns lit by six.',
+    sky:['#f6c177','#fdebd3'], far:'#7a5c7e', water:['#2f7f9f','#174a63'], sand:'#8a6d4f',
+    accent:'#ffb703', weather:['wind','sunny','cloudy','fog'], starGoal:600 },
+  { id:'reef', name:'Coralglass Reef', kind:'reef', unlock:14,
+    blurb:'Warm shallows over coral; colour everywhere.',
+    sky:['#a0e7e5','#fef9e7'], far:'#2a9d8f', water:['#25b3a7','#0d6e7e'], sand:'#f2e3b3',
+    accent:'#ff7b7b', weather:['sunny','sunny','wind','rain'], starGoal:850 },
+  { id:'lagoon', name:'Moonmoth Lagoon', kind:'lagoon', unlock:24,
+    blurb:'Night water. Moths, moonlight, old kings.',
+    sky:['#1d3557','#3a506b'], far:'#14213d', water:['#1d5f7a','#0a2e42'], sand:'#5c5470',
+    accent:'#e0fbfc', weather:['moonlit','fog','moonlit','cloudy'], starGoal:1400 },
+];
+export const WEATHERS = {
+  sunny:  { label:'Sunny',   bite:1.0,  note:'Clear water, honest bites' },
+  cloudy: { label:'Cloudy',  bite:1.15, note:'Soft light, fish roam' },
+  rain:   { label:'Rain',    bite:1.3,  note:'Rain rings hide the line' },
+  wind:   { label:'Windy',   bite:0.85, note:'Chop makes striking harder' },
+  fog:    { label:'Fog',     bite:1.1,  note:'Shy species come close' },
+  moonlit:{ label:'Moonlit', bite:1.2,  note:'Night feeders are awake' },
+};
+export const MODES = [
+  { id:'day', name:'DAY TRIP', blurb:'Six spots, stars to earn, dusk ends the day.' },
+  { id:'tournament', name:'TOURNAMENT', blurb:'Three minutes. Every coin in the ledger counts.' },
+  { id:'endless', name:'ENDLESS ALMANAC', blurb:'No clock. Chase all 28 species, spot by spot.' },
+];
