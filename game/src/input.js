@@ -31,17 +31,35 @@ export function attachInput(canvas, G, dispatch){
   window.addEventListener('mouseup', release);
   canvas.addEventListener('keydown', e => {
     const k = e.key.toLowerCase();
-    if ([' ', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k)) e.preventDefault();
+    if ([' ', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'tab'].includes(k)) e.preventDefault();
     if (e.repeat) return;
     if (k === ' '){
       if (G.screen === 'title') dispatch('start');
       else if (G.screen === 'results') dispatch('again');
+      else if (G.screen === 'shop') dispatch('shopbuy');
       else press();
     }
-    else if ((k === 'arrowleft' || k === 'a') && G.screen === 'play')
+    else if (k === 'tab'){
+      // Tab cycles the keyboard cursor: spots on the title screen,
+      // shop rows (then SELL CREEL) in the shop. Shift+Tab goes back.
+      if (G.screen === 'title') dispatch('spotstep:' + (e.shiftKey ? -1 : 1));
+      else if (G.screen === 'shop') dispatch('shopmove:' + (e.shiftKey ? 'left' : 'right'));
+    }
+    else if (k.startsWith('arrow')){
+      const dir = k.slice(5);
+      if (G.screen === 'title')
+        dispatch('spotstep:' + ({ left: -1, right: 1, up: -3, down: 3 })[dir]);
+      else if (G.screen === 'shop') dispatch('shopmove:' + dir);
+      else if (G.screen === 'play' && dir === 'left')
+        G.angle = clamp(G.angle - 0.07, -1.28, -0.24);
+      else if (G.screen === 'play' && dir === 'right')
+        G.angle = clamp(G.angle + 0.07, -1.28, -0.24);
+    }
+    else if (k === 'a' && G.screen === 'play')
       G.angle = clamp(G.angle - 0.07, -1.28, -0.24);
-    else if ((k === 'arrowright' || k === 'd') && G.screen === 'play')
+    else if (k === 'd' && G.screen === 'play')
       G.angle = clamp(G.angle + 0.07, -1.28, -0.24);
+    else if (k === 's' && G.screen === 'shop') dispatch('sell');
     else if (k === 'q' && G.screen === 'play') cycleBait(G, -1);
     else if (k === 'e' && G.screen === 'play') cycleBait(G, 1);
     else if (k === 'b'){
@@ -52,11 +70,13 @@ export function attachInput(canvas, G, dispatch){
     }
     else if (k === 'enter'){
       // Enter is per-screen: start / end day / fish again. In the shop it
-      // deliberately does nothing — it must never restart the session and
-      // wipe the day's ledger.
+      // buys the highlighted item (or sells, on the SELL CREEL row) — a
+      // safe shop action that must never restart the session or wipe
+      // the day's ledger.
       if (G.screen === 'title') dispatch('start');
       else if (G.screen === 'play') dispatch('endday');
       else if (G.screen === 'results') dispatch('again');
+      else if (G.screen === 'shop') dispatch('shopbuy');
     }
     else if (k === 'm') dispatch('mute');
     else if (k === 'escape'){

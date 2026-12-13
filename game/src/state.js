@@ -13,7 +13,7 @@ export function createGame(meta){
     shadow: null, hooked: null, lastCatch: null, banner: null,
     bait: 'worm', reeling: false, mouse: { x: 700, y: 200 },
     log: [], soldValue: 0, contractBonus: 0, contractsDone: new Set(),
-    casts: 0, snaps: 0, escapes: 0, shopTab: 'shop', results: null,
+    casts: 0, snaps: 0, escapes: 0, shopTab: 'shop', shopIdx: 0, results: null,
     message: '', shopScroll: 0,
   };
 }

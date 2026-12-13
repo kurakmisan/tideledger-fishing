@@ -31,7 +31,9 @@ export function button(ctx, G, x, y, w, h, label, action, opts = {}){
   ctx.fillStyle = opts.primary ? (hover ? '#ffd166' : '#f4a259')
     : hover ? 'rgba(38,84,104,.95)' : 'rgba(13,43,61,.92)';
   rr(ctx, x, y, w, h, 9); ctx.fill();
-  ctx.strokeStyle = opts.primary ? '#fff3b0' : 'rgba(144,224,192,.6)'; ctx.lineWidth = 1.6;
+  ctx.strokeStyle = opts.focus ? '#ffffff'
+    : opts.primary ? '#fff3b0' : 'rgba(144,224,192,.6)';
+  ctx.lineWidth = opts.focus ? 3.2 : 1.6;
   rr(ctx, x, y, w, h, 9); ctx.stroke();
   text(ctx, label, x + w / 2, y + h / 2 + 1, opts.size || 13,
     opts.primary ? '#3a2410' : '#e0fbfc', 'center', 800);

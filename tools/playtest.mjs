@@ -74,6 +74,36 @@ await page.waitForTimeout(300);
 ok(await G('screen') === 'title', 'start at locked Moonmoth Lagoon refused');
 await page.evaluate(() => { window.__tideledger.spotIdx = 0; });
 
+// keyboard spot picker: arrows/Tab move the selection, locked spots
+// (pier/reef/lagoon on a fresh save) are skipped, never selected
+await page.keyboard.press('ArrowRight');
+await page.waitForTimeout(150);
+const spot1 = await G('spotIdx');
+await page.keyboard.press('ArrowRight');
+await page.waitForTimeout(150);
+const spot2 = await G('spotIdx');
+await page.keyboard.press('ArrowRight');   // wraps past locked 3/4/5 to 0
+await page.waitForTimeout(150);
+const spotWrap = await G('spotIdx');
+await page.keyboard.press('ArrowDown');    // +3 row step also skips locked
+await page.waitForTimeout(150);
+const spotDown = await G('spotIdx');
+await page.keyboard.press('Tab');
+await page.waitForTimeout(150);
+const spotTab = await G('spotIdx');
+await page.keyboard.press('Shift+Tab');
+await page.waitForTimeout(150);
+ok(spot1 === 1 && spot2 === 2 && spotWrap === 0 && spotDown === 0 &&
+   spotTab === 1 && (await G('spotIdx')) === 0 && (await G('screen')) === 'title',
+  `keyboard picks spot, skips locked (${spot1},${spot2},wrap ${spotWrap},down ${spotDown},tab ${spotTab})`);
+await page.keyboard.press('2');
+await page.waitForTimeout(150);
+const modeKb = await G('mode');
+await page.keyboard.press('1');
+await page.waitForTimeout(150);
+ok(modeKb === 'tournament' && (await G('mode')) === 'day',
+  'keyboard 1/2/3 picks mode');
+
 // start Day Trip at Willowmere Pond with a real click on CAST OFF
 await page.mouse.click(1099, 392);
 await waitPhase(['idle']);
@@ -123,23 +153,53 @@ const coinsBefore = await G('meta.coins');
 await page.keyboard.press('b');
 await page.waitForFunction(() => window.__tideledger.screen === 'shop');
 await page.waitForTimeout(350);
-// Enter in the shop must not restart the session / wipe the day
+// keyboard shop cursor: arrows walk the 2-column grid
+await page.keyboard.press('ArrowRight');
+await page.keyboard.press('ArrowDown');
+await page.waitForTimeout(150);
+const shopCursor = await G('shopIdx');
+await page.keyboard.press('ArrowLeft');
+await page.keyboard.press('ArrowUp');
+await page.waitForTimeout(150);
+ok(shopCursor === 3 && (await G('shopIdx')) === 0,
+  `keyboard shop cursor walks grid (3 -> ${(await G('shopIdx'))})`);
+// Enter in the shop buys the highlighted item (Garden Worms, 12c) and
+// must not restart the session / wipe the day: log/sold/bonus/contracts
+// stay identical, only coins and bait change by the purchase
 const dayBefore = await page.evaluate(() => { const g = window.__tideledger;
   return { log: g.log.length, sold: g.soldValue, bonus: g.contractBonus,
-           done: g.contractsDone.size }; });
+           done: g.contractsDone.size, coins: g.meta.coins,
+           worm: g.meta.bait.worm || 0 }; });
 await page.keyboard.press('Enter');
 await page.waitForTimeout(350);
 const dayAfter = await page.evaluate(() => { const g = window.__tideledger;
   return { screen: g.screen, log: g.log.length, sold: g.soldValue,
-           bonus: g.contractBonus, done: g.contractsDone.size }; });
+           bonus: g.contractBonus, done: g.contractsDone.size,
+           coins: g.meta.coins, worm: g.meta.bait.worm || 0 }; });
 ok(dayAfter.screen === 'shop' && dayAfter.log === dayBefore.log &&
    dayAfter.sold === dayBefore.sold && dayAfter.bonus === dayBefore.bonus &&
-   dayAfter.done === dayBefore.done,
-  `Enter in shop keeps the day ${JSON.stringify(dayBefore)} -> ${JSON.stringify(dayAfter)}`);
-await page.mouse.click(776, 462);           // SELL CREEL
-await page.waitForTimeout(250);
+   dayAfter.done === dayBefore.done &&
+   dayAfter.coins === dayBefore.coins - 12 && dayAfter.worm === dayBefore.worm + 10,
+  `Enter in shop buys highlighted, keeps the day ${JSON.stringify(dayBefore)} -> ${JSON.stringify(dayAfter)}`);
+// Down past the grid lands on SELL CREEL; Enter there sells, day intact
+for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowDown');
+await page.waitForTimeout(150);
+const sellCursor = await G('shopIdx');
+const coinsBeforeSell = await G('meta.coins');
+await page.keyboard.press('Enter');
+await page.waitForTimeout(350);
 const coinsAfterSell = await G('meta.coins');
-ok(coinsAfterSell > coinsBefore, `sell creel ${coinsBefore} -> ${coinsAfterSell} coins`);
+ok(sellCursor === 18 && coinsAfterSell > coinsBeforeSell &&
+   (await G('screen')) === 'shop' && (await G('log.length')) === dayBefore.log,
+  `Enter on SELL CREEL row sells ${coinsBeforeSell} -> ${coinsAfterSell} coins`);
+// S sells too; on an empty creel it changes nothing
+await page.keyboard.press('s');
+await page.waitForTimeout(250);
+ok((await G('meta.coins')) === coinsAfterSell && (await G('screen')) === 'shop',
+  'S on empty creel is a no-op in shop');
+await page.keyboard.press('ArrowUp');
+await page.waitForTimeout(150);
+ok((await G('shopIdx')) === 16, 'ArrowUp from SELL CREEL returns to grid');
 await page.mouse.click(170, 112);           // buy Garden Worms (first item)
 await page.waitForTimeout(250);
 ok((await G('meta.bait.worm')) >= 10, 'bought bait in shop');
@@ -240,6 +300,44 @@ await page.evaluate(() => { window.__tideledger.spotIdx = 5; });
 await page.keyboard.press('b');
 await page.waitForTimeout(350);
 ok(await G('screen') === 'title', 'back from shop to locked spot goes to title');
+
+// long endless log: shop log labels its truncation, results chart
+// aggregates into <=24 bars that still sum to the catch total
+const longLog = await page.evaluate(async () => {
+  const rs = await import('./src/render_screens.js');
+  const log = Array.from({ length: 60 }, (_, i) =>
+    ({ price: 10 + i, rarity: i % 5, cm: 15 + i }));
+  const chart = rs.chartBars(log);
+  return { bars: chart.bars.length, grouped: chart.grouped,
+    barSum: chart.bars.reduce((s, b) => s + b.value, 0),
+    logSum: log.reduce((s, e) => s + e.price, 0),
+    counts: chart.bars.reduce((s, b) => s + b.count, 0),
+    more: rs.logMoreLabel(log), moreShort: rs.logMoreLabel(log.slice(0, 10)),
+    shortBars: rs.chartBars(log.slice(0, 9)).bars.length };
+});
+ok(longLog.grouped && longLog.bars <= 24 && longLog.barSum === longLog.logSum &&
+   longLog.counts === 60 && longLog.more.startsWith('+50 more') &&
+   longLog.moreShort === '' && longLog.shortBars === 9,
+  `long log grouped + labelled ${JSON.stringify(longLog)}`);
+// staged 60-catch session renders shop (+N more) and results (grouped
+// chart) without errors — error/request checks at the end cover crashes
+await page.evaluate(() => { window.__tideledger.spotIdx = 0; });
+await page.keyboard.press('3');            // endless
+await page.keyboard.press('Enter');        // cast off from title
+await page.waitForFunction(() => window.__tideledger.screen === 'play');
+await page.evaluate(() => { const g = window.__tideledger;
+  for (let i = 0; i < 60; i++) g.log.push({ spId: 'sunperch',
+    name: 'Sun Perch', cm: 15 + i, price: 10 + i, rarity: i % 5, sold: false }); });
+await page.keyboard.press('b');
+await page.waitForFunction(() => window.__tideledger.screen === 'shop');
+await page.waitForTimeout(400);
+ok((await G('log.length')) === 60, 'shop renders 60-catch log with +N more');
+await page.keyboard.press('Escape');
+await page.waitForFunction(() => window.__tideledger.screen === 'play');
+await page.keyboard.press('Enter');
+await page.waitForFunction(() => window.__tideledger.screen === 'results');
+await page.waitForTimeout(400);
+ok((await G('screen')) === 'results', 'results renders grouped 60-catch chart');
 
 // corrupted + hostile saves must not break boot
 await page.evaluate(() => localStorage.setItem('tideledger-save-v1', '{{{not json'));

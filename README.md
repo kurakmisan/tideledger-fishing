@@ -24,6 +24,9 @@ Open `game/index.html` in a desktop browser, or serve `game/` with any
 static server. No build step, no libraries, no network requests; all art is
 drawn in code and all sound is synthesized with WebAudio.
 
+- **Title screen** — arrow keys or Tab pick a spot (locked spots are
+  skipped), **1/2/3** pick the mode, **Enter** or Space casts off; mouse
+  clicks work too
 - **Aim** — Left/Right arrow keys (or A/D); the dotted arc previews the
   cast, rod power included. Mouse is for casting, striking, reeling and
   buttons
@@ -31,8 +34,12 @@ drawn in code and all sound is synthesized with WebAudio.
 - **Strike** — press Space or click the moment the bite banner flashes
 - **Reel** — hold to wind in, release through surges; watch tension and stamina
 - **Q / E** — change bait · **B** — shop, catch log and almanac
-- **Enter** — end the day and read the ledger (in the shop Enter does
-  nothing, so it can never wipe the day) · **M** — mute
+- **Shop (keyboard)** — arrow keys or Tab move the gold cursor over the
+  18 tackle items and down to SELL CREEL, **Enter** buys the highlighted
+  item (or sells, on the sell row), **S** sells the creel, **B** or
+  **Esc** goes back. Enter in the shop only ever buys/sells — it can
+  never restart the session or wipe the day
+- **Enter** — end the day and read the ledger while fishing · **M** — mute
 - **Time** — the clock runs while you wait, fight and shop; casts and
   catches take extra time, dusk ends a Day Trip, and the Tournament
   timer keeps counting in the shop
@@ -53,7 +60,8 @@ drawn in code and all sound is synthesized with WebAudio.
   luck charm, every one changing real numbers
 - **An honest ledger** — the day-worth panel breaks the total into sold
   fish, creel value and contract bonuses that sum exactly, and the results
-  screen charts every catch
+  screen charts every catch (very long endless logs are grouped into
+  labelled bars that still sum exactly)
 - **Saved progress** — coins, gear, almanac, stars and records persist in
   localStorage, validated so a corrupted save can never break the game
 

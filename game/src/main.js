@@ -9,6 +9,7 @@ import { attachInput } from './input.js';
 import { stageShot } from './shots.js';
 import { setMuted } from './audio.js';
 import { SPOTS } from './data_spots.js';
+import { ITEMS } from './data_shop.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -25,10 +26,45 @@ function dispatch(action){
   }
   else if (action.startsWith('spot:')){
     const idx = +action.slice(5);
-    if (G.screen === 'title' && SPOTS[idx]) G.spotIdx = idx;
+    // A locked spot cannot even be selected, by mouse or keyboard.
+    if (G.screen === 'title' && unlocked(idx)) G.spotIdx = idx;
+  }
+  else if (action.startsWith('spotstep:')){
+    // Keyboard spot picker: step through the map, skipping locked spots
+    // (and wrapping), so focus can never land on a locked card.
+    if (G.screen !== 'title') return;
+    const step = +action.slice(9) || 1;
+    for (let i = 1; i <= SPOTS.length; i++){
+      const idx = ((G.spotIdx + step * i) % SPOTS.length + SPOTS.length) % SPOTS.length;
+      if (unlocked(idx)){ G.spotIdx = idx; break; }
+    }
+  }
+  else if (action.startsWith('shopmove:')){
+    // Keyboard shop cursor: 0..17 are the tackle grid (2 columns),
+    // 18 is the SELL CREEL button below it.
+    if (G.screen !== 'shop') return;
+    const dir = action.slice(9), sell = ITEMS.length;
+    if (dir === 'left') G.shopIdx = Math.max(0, G.shopIdx - 1);
+    else if (dir === 'right') G.shopIdx = Math.min(sell, G.shopIdx + 1);
+    else if (dir === 'up') G.shopIdx = G.shopIdx === sell ? sell - 2
+      : Math.max(G.shopIdx % 2, G.shopIdx - 2);
+    else if (dir === 'down') G.shopIdx = G.shopIdx >= sell - 2 ? sell
+      : G.shopIdx + 2;
+  }
+  else if (action === 'shopbuy'){
+    // Enter/Space in the shop acts on the highlighted row only: buy that
+    // item, or sell the creel when the sell button is highlighted. It
+    // never restarts the session or wipes the day's ledger.
+    if (G.screen !== 'shop') return;
+    if (G.shopIdx >= ITEMS.length) sellAll(G);
+    else buyItem(G, ITEMS[G.shopIdx].id);
   }
   else if (action.startsWith('buy:')){
-    if (G.screen === 'shop') buyItem(G, action.slice(4));
+    if (G.screen === 'shop'){
+      const idx = ITEMS.findIndex(i => i.id === action.slice(4));
+      if (idx >= 0) G.shopIdx = idx;
+      buyItem(G, action.slice(4));
+    }
   }
   else if (action === 'start'){
     // Every path into play checks the spot unlock — start, again and
@@ -42,7 +78,7 @@ function dispatch(action){
   }
   else if (action === 'shop'){
     if (G.screen === 'play' || G.screen === 'results'){
-      G.returnTo = G.screen; G.screen = 'shop'; G.reeling = false;
+      G.returnTo = G.screen; G.screen = 'shop'; G.reeling = false; G.shopIdx = 0;
     }
   }
   else if (action === 'back'){
