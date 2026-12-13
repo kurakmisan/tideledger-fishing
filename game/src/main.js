@@ -1,7 +1,7 @@
 // main.js — boot, action dispatch and the frame loop for TIDELEDGER.
 import { createGame, startSession, spot } from './state.js';
 import { loadMeta, storeMeta } from './save.js';
-import { updateFishing, ensureBait } from './fishing.js';
+import { updateFishing, ensureBait, tickClock } from './fishing.js';
 import { sellAll, buyItem, finishDay } from './economy.js';
 import { renderPlay } from './render_hud.js';
 import { renderTitle, renderShop, renderResults } from './render_screens.js';
@@ -17,20 +17,47 @@ G.returnTo = 'play';
 setMuted(G.meta.muted);
 ensureBait(G);
 
+const unlocked = idx => Number.isInteger(idx) && SPOTS[idx] &&
+  G.meta.lifetimeCatches >= SPOTS[idx].unlock;
 function dispatch(action){
-  if (action.startsWith('mode:')) G.mode = action.slice(5);
-  else if (action.startsWith('spot:')) G.spotIdx = +action.slice(5);
-  else if (action.startsWith('buy:')) buyItem(G, action.slice(4));
+  if (action.startsWith('mode:')){
+    if (G.screen === 'title') G.mode = action.slice(5);
+  }
+  else if (action.startsWith('spot:')){
+    const idx = +action.slice(5);
+    if (G.screen === 'title' && SPOTS[idx]) G.spotIdx = idx;
+  }
+  else if (action.startsWith('buy:')){
+    if (G.screen === 'shop') buyItem(G, action.slice(4));
+  }
   else if (action === 'start'){
-    if (G.meta.lifetimeCatches >= SPOTS[G.spotIdx].unlock)
+    // Every path into play checks the spot unlock — start, again and
+    // back-from-shop alike. A locked spot can never be fished early.
+    if (G.screen === 'title' && unlocked(G.spotIdx))
       startSession(G, G.mode, G.spotIdx);
   }
-  else if (action === 'again') startSession(G, G.mode, G.spotIdx);
-  else if (action === 'shop'){ G.returnTo = G.screen === 'results' ? 'results' : 'play'; G.screen = 'shop'; }
-  else if (action === 'back') G.screen = G.returnTo === 'results' ? 'results' : 'play';
-  else if (action === 'sell') sellAll(G);
+  else if (action === 'again'){
+    if (G.screen === 'results' && unlocked(G.spotIdx))
+      startSession(G, G.mode, G.spotIdx);
+  }
+  else if (action === 'shop'){
+    if (G.screen === 'play' || G.screen === 'results'){
+      G.returnTo = G.screen; G.screen = 'shop'; G.reeling = false;
+    }
+  }
+  else if (action === 'back'){
+    if (G.screen !== 'shop') return;
+    if (G.returnTo === 'results') G.screen = 'results';
+    else if (G.returnTo === 'play' && unlocked(G.spotIdx)) G.screen = 'play';
+    else G.screen = 'title';
+  }
+  else if (action === 'sell'){ if (G.screen === 'shop') sellAll(G); }
   else if (action === 'endday'){ if (G.screen === 'play') finishDay(G); }
-  else if (action === 'title'){ G.screen = 'title'; G.phase = 'idle'; G.hooked = null; }
+  else if (action === 'title'){
+    if (G.screen !== 'title'){
+      G.screen = 'title'; G.phase = 'idle'; G.hooked = null; G.reeling = false;
+    }
+  }
   else if (action === 'mute'){
     G.meta.muted = !G.meta.muted; setMuted(G.meta.muted); storeMeta(G.meta);
   }
@@ -45,6 +72,10 @@ function frame(now){
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   G.t += dt;
   if (G.screen === 'play') updateFishing(G, dt);
+  // Time does not stop for shopping: the tournament timer (and the day
+  // clock) keep running while the shop is open over a live session, and a
+  // tournament timeout in the shop still auto-finishes to the ledger.
+  else if (G.screen === 'shop' && G.returnTo === 'play') tickClock(G, dt);
   for (const p of G.particles){ p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; p.life -= dt; }
   G.particles = G.particles.filter(p => p.life > 0);
   for (const r of G.ripples){ r.r += 46 * dt; r.a -= dt * 0.9; }
@@ -57,5 +88,8 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__tideledger = G;   // playtest handle: read-only assertions in tools/
+// Test/screenshot handle only behind an explicit flag: a normal build
+// exposes no game state on window for the console to poke at.
+const params = new URLSearchParams(location.search);
+if (params.has('debug') || params.has('shot')) window.__tideledger = G;
 void spot;

@@ -24,12 +24,18 @@ Open `game/index.html` in a desktop browser, or serve `game/` with any
 static server. No build step, no libraries, no network requests; all art is
 drawn in code and all sound is synthesized with WebAudio.
 
-- **Aim** — mouse position or Left/Right arrow keys
+- **Aim** — Left/Right arrow keys (or A/D); the dotted arc previews the
+  cast, rod power included. Mouse is for casting, striking, reeling and
+  buttons
 - **Cast** — hold Space or the mouse button to charge power, release to throw
 - **Strike** — press Space or click the moment the bite banner flashes
 - **Reel** — hold to wind in, release through surges; watch tension and stamina
 - **Q / E** — change bait · **B** — shop, catch log and almanac
-- **Enter** — end the day and read the ledger · **M** — mute
+- **Enter** — end the day and read the ledger (in the shop Enter does
+  nothing, so it can never wipe the day) · **M** — mute
+- **Time** — the clock runs while you wait, fight and shop; casts and
+  catches take extra time, dusk ends a Day Trip, and the Tournament
+  timer keeps counting in the shop
 
 ## What's inside
 

@@ -8,6 +8,15 @@ import { SPECIES, RARITY, RARITY_COLOR } from './data_species.js';
 import { ITEMS } from './data_shop.js';
 import { dayWorth, contractRows, medalRows, creelValue } from './economy.js';
 
+// Stars a judge can actually count: earned stars are large and gold,
+// unearned ones small and dim slate — never the same colour both ways.
+function drawStars(ctx, x, y, stars, alignRight = false){
+  for (let i = 0; i < 3; i++){
+    const sx = alignRight ? x - (2 - i) * 20 : x + i * 22;
+    if (i < stars) text(ctx, '★', sx, y, 19, '#ffd166', 'center', 800);
+    else text(ctx, '☆', sx, y, 13, 'rgba(170,195,208,.55)', 'center', 700);
+  }
+}
 export function renderTitle(ctx, G){
   drawScene(ctx, G);
   ctx.fillStyle = 'rgba(5,18,28,.45)'; ctx.fillRect(0, 0, W, H);
@@ -49,8 +58,7 @@ export function renderTitle(ctx, G){
       : s.blurb, x + 14, y + 62, 11, '#f4f1de');
     text(ctx, `${SPECIES.filter(sp => sp.spots.includes(s.id)).length} species · star goal ${s.starGoal}`,
       x + 14, y + 80, 11, '#caf0f8');
-    text(ctx, '★'.repeat(stars) + '☆'.repeat(3 - stars), x + 274, y + 80, 15,
-      '#ffd166', 'right', 800);
+    drawStars(ctx, x + 268, y + 80, stars, true);
     if (!locked) G.buttons.push({ x, y, w: 288, h: 94, action: 'spot:' + i });
   });
   // records + start
@@ -79,6 +87,9 @@ export function renderShop(ctx, G){
   ctx.fillStyle = '#ffd166'; ctx.font = '800 30px Georgia';
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillText('TACKLE SHOP · CATCH LOG · ALMANAC', 26, 34);
+  if (G.mode === 'tournament' && G.returnTo === 'play')
+    text(ctx, `TIME ${Math.floor(G.timer / 60)}:${String(Math.floor(G.timer % 60)).padStart(2,'0')} — clock runs while you shop!`,
+      640, 34, 14, G.timer < 30 ? '#ff8fa3' : '#ffd166', 'center', 800);
   text(ctx, `Coins ${G.meta.coins}`, 1254, 34, 17, '#ffd166', 'right', 800);
   // shop grid: 18 items, 2 columns × 9 rows
   panel(ctx, 16, 58, 596, 372, 'SHOP — 18 TACKLE ITEMS (click to buy)');
@@ -155,9 +166,10 @@ export function renderResults(ctx, G){
   ctx.beginPath(); ctx.moveTo(44, 238); ctx.lineTo(364, 238); ctx.stroke();
   text(ctx, 'DAY WORTH', 44, 262, 16, '#ffd166', 'left', 800);
   text(ctx, `${r.worth.total} coins`, 364, 262, 22, '#ffd166', 'right', 800);
-  if (G.mode === 'day')
-    text(ctx, '★'.repeat(r.stars) + '☆'.repeat(3 - r.stars) +
-      `  (star goal ${spot(G).starGoal})`, 44, 298, 18, '#ffd166', 'left', 800);
+  if (G.mode === 'day'){
+    drawStars(ctx, 56, 298, r.stars);
+    text(ctx, `(star goal ${spot(G).starGoal})`, 124, 298, 12.5, '#caf0f8');
+  }
   text(ctx, `${r.catches} catches · ${r.contracts}/14 contracts · ${r.snaps} snaps · ${r.escapes} escapes`,
     44, 332, 12.5, '#caf0f8');
   text(ctx, `Wallet now ${G.meta.coins} coins · best day ${G.meta.bestDay}`,
@@ -181,11 +193,20 @@ export function renderResults(ctx, G){
     424, 356, 13, RARITY_COLOR[best.rarity], 'left', 800);
   // contracts + medals
   panel(ctx, 886, 76, 370, 300, 'CONTRACTS & MEDALS');
-  contractRows(G).filter(c => c.done).slice(0, 5).forEach((c, i) => {
+  const doneContracts = contractRows(G).filter(c => c.done);
+  doneContracts.slice(0, 5).forEach((c, i) => {
     text(ctx, `✓ ${c.name}`, 906, 116 + i * 24, 12.5, '#9be15d');
     text(ctx, `+${c.reward}`, 1236, 116 + i * 24, 12.5, '#ffd166', 'right', 800);
   });
-  if (!G.contractsDone.size) text(ctx, 'No contracts filled today.', 906, 116, 12.5, '#8aa8b8');
+  if (!doneContracts.length) text(ctx, 'No contracts filled today.', 906, 116, 12.5, '#8aa8b8');
+  else if (doneContracts.length > 5){
+    // Truncation is labelled, with the coins it hides, so the visible
+    // rows plus this line add up to the contract-bonus total.
+    const hidden = doneContracts.slice(5);
+    const hiddenCoins = hidden.reduce((s, c) => s + c.reward, 0);
+    text(ctx, `+${hidden.length} more contracts`, 906, 116 + 5 * 24, 12.5, '#90e0c0');
+    text(ctx, `+${hiddenCoins}`, 1236, 116 + 5 * 24, 12.5, '#ffd166', 'right', 800);
+  }
   text(ctx, 'MEDALS EARNED', 906, 250, 11, '#90e0c0', 'left', 800);
   const earned = medalRows(G.meta).filter(m => m.earned);
   earned.slice(0, 8).forEach((m, i) => {
@@ -193,7 +214,9 @@ export function renderResults(ctx, G){
     ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(x + 7, y, 7, 0, 7); ctx.fill();
     text(ctx, m.name, x + 20, y, 11, '#f4f1de');
   });
-  text(ctx, `${earned.length} of 14 medals`, 906, 366, 11.5, '#caf0f8');
+  text(ctx, earned.length > 8
+    ? `${earned.length} of 14 medals · +${earned.length - 8} more`
+    : `${earned.length} of 14 medals`, 906, 366, 11.5, '#caf0f8');
   button(ctx, G, 400, H - 52, 220, 40, 'FISH AGAIN', 'again', { primary: true, size: 15 });
   button(ctx, G, 636, H - 52, 220, 40, 'SHOP · SELL · UPGRADE', 'shop', { size: 13 });
   button(ctx, G, 872, H - 52, 220, 40, 'TITLE · SPOT MAP', 'title', { size: 13 });

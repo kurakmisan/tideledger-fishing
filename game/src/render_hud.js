@@ -2,12 +2,12 @@
 // Six meaningful panels on the cover: top bar, ledger, contracts,
 // day-worth + catch log, fight meters, and the action banner.
 import { W, H, SURFACE, spot, fmtHour } from './state.js';
-import { rr, drawScene, drawAngler, drawFish, statePill } from './render_scene.js';
+import { rr, drawScene, drawAngler, drawFish, statePill, fishMouth } from './render_scene.js';
 import { dayWorth, contractRows, gearStats, creelValue } from './economy.js';
 import { WEATHERS, MODES } from './data_spots.js';
 import { RARITY, RARITY_COLOR, speciesById } from './data_species.js';
 import { itemById } from './data_shop.js';
-import { ROD_TIP } from './fishing.js';
+import { ROD_TIP, castSpeed } from './fishing.js';
 import { clamp } from './rng.js';
 
 export function panel(ctx, x, y, w, h, title){
@@ -69,9 +69,10 @@ function drawEntities(ctx, G, tipX, tipY){
     ctx.beginPath(); ctx.ellipse(r.x, SURFACE + 3, r.r, r.r * 0.24, 0, 0, 7); ctx.stroke();
   }
   if (G.phase === 'idle' || G.phase === 'charging'){
-    // aim arc preview
+    // aim arc preview — same castSpeed() the real cast uses, rod power
+    // included, so Carbon/Tideglass arcs predict the actual throw
     const power = G.phase === 'charging' ? G.power : 0.45;
-    const speed = 260 + power * 430;
+    const speed = castSpeed(power, gearStats(G.meta).rod.power);
     ctx.fillStyle = 'rgba(255,209,102,.85)';
     for (let i = 1; i <= 9; i++){
       const t = i * 0.14;
@@ -109,10 +110,12 @@ function drawEntities(ctx, G, tipX, tipY){
     const h = G.hooked;
     const len = clamp(46 + h.cm * 1.05, 62, 196);
     const surfaced = h.y < SURFACE + 6;
-    lineTo(ctx, tipX, tipY, h.x - len * 0.52, h.y - 4, h.tension > 55 ? -46 : 16,
+    const rotate = surfaced ? -0.38 + Math.sin(G.t * 9) * 0.12
+      : Math.sin(G.t * 5) * 0.08;
+    const mouth = fishMouth(h.x, h.y, len, -1, rotate);
+    lineTo(ctx, tipX, tipY, mouth.x, mouth.y, h.tension > 55 ? -46 : 16,
       h.tension > h.lineCap ? '#ff5964' : 'rgba(255,255,255,.95)');
-    drawFish(ctx, h.sp, h.x, h.y, len, -1,
-      { rotate: surfaced ? -0.38 + Math.sin(G.t * 9) * 0.12 : Math.sin(G.t * 5) * 0.08 });
+    drawFish(ctx, h.sp, h.x, h.y, len, -1, { rotate });
     statePill(ctx, h.x, h.y - len * 0.34 - 26,
       `${surfaced ? 'SURFACED' : h.surgeOn ? 'FIGHTING — SURGE!' : 'FIGHTING'} · ${h.sp.name} ${h.cm} cm`,
       h.surgeOn ? '#ff8fa3' : RARITY_COLOR[h.sp.rarity]);
@@ -121,7 +124,8 @@ function drawEntities(ctx, G, tipX, tipY){
     const sp = speciesById(G.lastCatch.spId);
     const len = clamp(50 + G.lastCatch.cm * 1.05, 70, 190);
     const y = SURFACE - 66 + Math.sin(G.t * 6) * 4;
-    lineTo(ctx, tipX, tipY, 560 - len * 0.5, y, 6);
+    const mouth = fishMouth(560, y, len, -1, -0.16);
+    lineTo(ctx, tipX, tipY, mouth.x, mouth.y, 6);
     drawFish(ctx, sp, 560, y, len, -1, { rotate: -0.16 });
     statePill(ctx, 560, y - len * 0.3 - 30,
       `LANDED · ${sp.name} ${G.lastCatch.cm} cm · ${G.lastCatch.price} coins`,

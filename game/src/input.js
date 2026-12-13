@@ -18,7 +18,7 @@ export function attachInput(canvas, G, dispatch){
     else pressAction(G);
   }
   function release(){
-    if (G.phase === 'charging') releaseCast(G);
+    if (G.screen === 'play' && G.phase === 'charging') releaseCast(G);
     G.reeling = false;
   }
   canvas.addEventListener('mousemove', e => { G.mouse = pos(e); });
@@ -38,15 +38,31 @@ export function attachInput(canvas, G, dispatch){
       else if (G.screen === 'results') dispatch('again');
       else press();
     }
-    else if (k === 'arrowleft' || k === 'a') G.angle = clamp(G.angle - 0.07, -1.28, -0.24);
-    else if (k === 'arrowright' || k === 'd') G.angle = clamp(G.angle + 0.07, -1.28, -0.24);
-    else if (k === 'q') cycleBait(G, -1);
-    else if (k === 'e') cycleBait(G, 1);
-    else if (k === 'b') dispatch(G.screen === 'shop' ? 'back' : 'shop');
-    else if (k === 'enter') dispatch(G.screen === 'title' ? 'start'
-      : G.screen === 'play' ? 'endday' : 'again');
+    else if ((k === 'arrowleft' || k === 'a') && G.screen === 'play')
+      G.angle = clamp(G.angle - 0.07, -1.28, -0.24);
+    else if ((k === 'arrowright' || k === 'd') && G.screen === 'play')
+      G.angle = clamp(G.angle + 0.07, -1.28, -0.24);
+    else if (k === 'q' && G.screen === 'play') cycleBait(G, -1);
+    else if (k === 'e' && G.screen === 'play') cycleBait(G, 1);
+    else if (k === 'b'){
+      // Shop opens only from play/results; on the title screen B does
+      // nothing, so it can never become a back door into a locked spot.
+      if (G.screen === 'shop') dispatch('back');
+      else if (G.screen === 'play' || G.screen === 'results') dispatch('shop');
+    }
+    else if (k === 'enter'){
+      // Enter is per-screen: start / end day / fish again. In the shop it
+      // deliberately does nothing — it must never restart the session and
+      // wipe the day's ledger.
+      if (G.screen === 'title') dispatch('start');
+      else if (G.screen === 'play') dispatch('endday');
+      else if (G.screen === 'results') dispatch('again');
+    }
     else if (k === 'm') dispatch('mute');
-    else if (k === 'escape') dispatch(G.screen === 'shop' ? 'back' : 'title');
+    else if (k === 'escape'){
+      if (G.screen === 'shop') dispatch('back');
+      else if (G.screen === 'play' || G.screen === 'results') dispatch('title');
+    }
     else if (G.screen === 'title' && ['1','2','3'].includes(k))
       dispatch('mode:' + ['day','tournament','endless'][+k - 1]);
   });

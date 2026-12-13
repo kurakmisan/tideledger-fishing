@@ -8,6 +8,14 @@ import { clamp } from './rng.js';
 import { sfx } from './audio.js';
 
 export const ROD_TIP = { x: 452, y: 168 };
+// One cast-speed formula shared by the real cast and the aim preview, so
+// the preview arc always predicts the throw the rod will actually make.
+export const castSpeed = (power, rodPower) => (260 + power * 430) * rodPower;
+// The day clock also creeps while you wait, fight and shop — casts and
+// catches take their bigger bites on top (advanceClock). 0.005 h/s is
+// 0.3 game-hours per real minute: waiting is no longer free, but the
+// cast/catch economy that balances the day is untouched.
+export const CLOCK_RATE = 0.005;
 export function ensureBait(G){
   if (G.bait !== 'none' && (G.meta.bait[G.bait] || 0) > 0) return;
   const stocked = Object.keys(G.meta.bait).find(k => G.meta.bait[k] > 0);
@@ -31,7 +39,7 @@ export function releaseCast(G){
   const gear = gearStats(G.meta);
   if (G.bait !== 'none') G.meta.bait[G.bait]--;
   G.casts++;
-  const speed = (260 + G.power * 430) * gear.rod.power;
+  const speed = castSpeed(G.power, gear.rod.power);
   G.lure = { x: ROD_TIP.x, y: ROD_TIP.y,
     vx: Math.cos(G.angle) * speed, vy: Math.sin(G.angle) * speed };
   G.phase = 'casting'; G.phaseT = 0; sfx.cast();
@@ -70,9 +78,32 @@ export function pressAction(G){           // strike / continue, by phase
   }
 }
 function endCast(G, delay = 0){ G.phase = 'message'; G.phaseT = -delay; }
+// Day Trip ends at dusk (19:00) — except night-water Moonmoth Lagoon,
+// whose session starts at 20:30 and runs to 04:00 (hour 28, displayed
+// wrapped by fmtHour).
+const dayEndHour = G => spot(G).id === 'lagoon' ? 28 : 19;
 function maybeEndDay(G){
-  if (G.mode === 'day' && G.hour >= 19) finishDay(G);
+  if (G.mode === 'day' && G.hour >= dayEndHour(G)) finishDay(G);
   if (G.mode === 'endless' && G.hour >= 24) G.hour -= 24;
+}
+// Advance whichever clock the mode runs. Called on the play screen (via
+// updateFishing) and while the shop is open over a live session, so the
+// tournament timer cannot be paused by shopping and dusk still falls.
+// Returns true when the session auto-finished (tournament timeout, or
+// dusk reached while idle/in the shop).
+export function tickClock(G, dt){
+  if (G.mode === 'tournament'){
+    G.timer -= dt;
+    if (G.timer <= 0){ G.timer = 0; finishDay(G); return true; }
+    return false;
+  }
+  G.hour += dt * CLOCK_RATE;
+  if (G.mode === 'endless' && G.hour >= 24) G.hour -= 24;
+  if (G.mode === 'day' && G.hour >= dayEndHour(G) &&
+      (G.screen === 'shop' || G.phase === 'idle')){
+    finishDay(G); return true;
+  }
+  return false;
 }
 function landFish(G){
   const { sp, cm } = G.hooked;
@@ -92,10 +123,7 @@ export function splash(G, x, n){
 }
 export function updateFishing(G, dt){
   G.phaseT += dt;
-  if (G.mode === 'tournament' && G.screen === 'play'){
-    G.timer -= dt;
-    if (G.timer <= 0){ G.timer = 0; finishDay(G); return; }
-  }
+  if (tickClock(G, dt)) return;
   switch (G.phase){
     case 'charging':
       G.power += G.chargeDir * dt * 0.85;

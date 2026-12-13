@@ -182,6 +182,14 @@ function drawWeather(ctx, G){
     }
   }
 }
+// World-space mouth point of a fish drawn by drawFish: local tip
+// (len*0.52, 0) through the same rotate-then-flip transform drawFish
+// applies, so a line drawn to it touches the mouth in every pose.
+export function fishMouth(x, y, len, dir = -1, rotate = 0){
+  const mx = len * 0.52;
+  return { x: x + dir * Math.cos(rotate) * mx,
+           y: y + Math.sin(rotate) * mx };
+}
 export function drawFish(ctx, sp, x, y, len, dir = -1, opts = {}){
   const hgt = len * (sp.shape === 'deep' ? 0.46 : sp.shape === 'round' ? 0.62
     : sp.shape === 'ray' ? 0.30 : sp.shape === 'eel' ? 0.20 : 0.34);
