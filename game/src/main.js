@@ -87,7 +87,12 @@ function dispatch(action){
     else if (G.returnTo === 'play' && unlocked(G.spotIdx)) G.screen = 'play';
     else G.screen = 'title';
   }
-  else if (action === 'sell'){ if (G.screen === 'shop') sellAll(G); }
+  else if (action === 'sell'){
+    // Selling (mouse SELL CREEL or S) also moves the keyboard cursor to
+    // the sell row, so a following Enter sells again instead of buying
+    // whatever item was highlighted before the click.
+    if (G.screen === 'shop'){ G.shopIdx = ITEMS.length; sellAll(G); }
+  }
   else if (action === 'endday'){ if (G.screen === 'play') finishDay(G); }
   else if (action === 'title'){
     if (G.screen !== 'title'){

@@ -203,6 +203,34 @@ ok((await G('shopIdx')) === 16, 'ArrowUp from SELL CREEL returns to grid');
 await page.mouse.click(170, 112);           // buy Garden Worms (first item)
 await page.waitForTimeout(250);
 ok((await G('meta.bait.worm')) >= 10, 'bought bait in shop');
+// mouse SELL CREEL sells AND syncs the keyboard cursor to row 18
+// (regression: it used to leave the cursor on the previous item, so a
+// following Enter would buy that item instead of selling)
+await page.evaluate(() => { window.__tideledger.log.push({ spId: 'sunperch',
+  name: 'Sun Perch', cm: 20, price: 37, rarity: 0, sold: false }); });
+const coinsBeforeMouseSell = await G('meta.coins');
+await page.mouse.click(776, 454);           // SELL CREEL button
+await page.waitForTimeout(250);
+ok((await G('shopIdx')) === 18 &&
+   (await G('meta.coins')) === coinsBeforeMouseSell + 37 &&
+   (await G('screen')) === 'shop',
+  `mouse SELL CREEL sells +37 and syncs cursor to 18 (${coinsBeforeMouseSell} -> ${await G('meta.coins')})`);
+// clicking an OWNED row syncs the cursor to it, with no charge
+const coinsBeforeOwned = await G('meta.coins');
+await page.mouse.click(169, 292);           // Oak Rod (idx 10, OWNED)
+await page.waitForTimeout(250);
+ok((await G('shopIdx')) === 10 && (await G('meta.coins')) === coinsBeforeOwned &&
+   (await page.evaluate(() =>
+     window.__tideledger.meta.owned.filter(id => id === 'rod_oak').length)) === 1,
+  'mouse click on OWNED item syncs cursor, no charge');
+// clicking an unaffordable row syncs the cursor too, still no charge
+await page.mouse.click(461, 256);           // Ledger Spoon (idx 9, 1200c)
+await page.waitForTimeout(250);
+ok(coinsBeforeOwned < 1200 && (await G('shopIdx')) === 9 &&
+   (await G('meta.coins')) === coinsBeforeOwned &&
+   !(await page.evaluate(() =>
+     window.__tideledger.meta.owned.includes('lure_ledger'))),
+  'mouse click on unaffordable item syncs cursor, no charge');
 await page.keyboard.press('b');
 await page.waitForFunction(() => window.__tideledger.screen === 'play');
 

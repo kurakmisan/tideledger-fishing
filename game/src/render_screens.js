@@ -140,8 +140,10 @@ export function renderShop(ctx, G){
     text(ctx, item.note, x + 9, y + 24, 10, '#9fc6d8');
     text(ctx, owned ? 'OWNED' : item.price === 0 ? '—' : `${item.price}c`,
       x + 272, y + 16, 12, owned ? '#9be15d' : afford ? '#ffd166' : '#ff8fa3', 'right', 800);
-    if (!owned && item.price > 0)
-      G.buttons.push({ x, y, w: 282, h: 32, action: 'buy:' + item.id });
+    // Every row is clickable so the keyboard cursor syncs to it even
+    // when it cannot be bought: buyItem itself refuses owned gear and
+    // unaffordable items without charging.
+    G.buttons.push({ x, y, w: 282, h: 32, action: 'buy:' + item.id });
   });
   // catch log
   panel(ctx, 626, 58, 300, 372, `CATCH LOG — ${G.log.length} COUNTED`);
